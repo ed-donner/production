@@ -226,7 +226,9 @@ saas/
 
 **Note about Middleware**: With Pages Router, we don't use middleware files. Authentication is handled entirely by Clerk's client-side components (`<Show>`, `<SignInButton>`, etc.) which work perfectly with static exports.
 
-Update `next.config.ts`:
+**This step is changed due to a change in Next.js (December 2026).** Since version 16.4, `create-next-app` sets up Tailwind with a `turbopack` section in `next.config.ts`. Open `next.config.ts` and check whether it has one before you change it.
+
+If your `next.config.ts` has no `turbopack` section, as in the video, update `next.config.ts`:
 
 ```typescript
 import type { NextConfig } from "next";
@@ -240,6 +242,32 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 ```
+
+If your `next.config.ts` has a `turbopack` section, replace the file with this version instead:
+
+```typescript
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  output: 'export',  // This exports static HTML/JS files
+  images: {
+    unoptimized: true  // Required for static export
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+  reactStrictMode: true,
+};
+
+export default nextConfig;
+```
+
+The `turbopack` section is what loads Tailwind. Without it, the build still works, but your app has no Tailwind styling.
 
 ### Step 3: Update Frontend API Calls
 
