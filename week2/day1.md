@@ -511,6 +511,10 @@ export default function Home() {
 
 ### Step 4: Fix Tailwind v4 Configuration
 
+**This step is changed due to a change in Next.js (December 2026).** Since version 16.4, `create-next-app` sets up Tailwind in `frontend/next.config.ts` and doesn't create `frontend/postcss.config.mjs`. If your project has no `postcss.config.mjs`, skip this step and go on to Step 5. Please don't create the file: the build would fail with "Cannot find module '@tailwindcss/postcss'".
+
+If your project has `frontend/postcss.config.mjs`, as in the video, follow this step as written.
+
 Next.js 15.5 comes with Tailwind CSS v4, which has a different configuration approach. We need to update two files:
 
 First, update `frontend/postcss.config.mjs`:

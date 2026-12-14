@@ -875,7 +875,11 @@ const response = await fetch('https://YOUR-API-ID.execute-api.us-east-1.amazonaw
 
 ### Step 2: Configure for Static Export
 
-First, update `frontend/next.config.ts` to enable static export:
+First, update `frontend/next.config.ts` to enable static export.
+
+**This step is changed due to a change in Next.js (December 2026).** Since version 16.4, `create-next-app` sets up Tailwind with a `turbopack` section in `next.config.ts`. Open `frontend/next.config.ts` and check whether it has one before you change it.
+
+If your `next.config.ts` has no `turbopack` section, as in the video, use this:
 
 ```typescript
 import type { NextConfig } from "next";
@@ -889,6 +893,31 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 ```
+
+If your `next.config.ts` has a `turbopack` section, replace the file with this version instead:
+
+```typescript
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  output: 'export',
+  images: {
+    unoptimized: true
+  },
+  turbopack: {
+    rules: {
+      "*.css": {
+        loaders: ["@tailwindcss/turbopack"],
+        as: "*.css",
+      },
+    },
+  },
+};
+
+export default nextConfig;
+```
+
+The `turbopack` section is what loads Tailwind. Without it, the build still works, but your site has no Tailwind styling. This version also leaves out `cacheComponents` and `partialPrefetching`. Next.js won't make a static export with them turned on.
 
 ### Step 3: Build Static Export
 
