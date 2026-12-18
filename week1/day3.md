@@ -309,7 +309,7 @@ def idea(creds: HTTPAuthorizationCredentials = Depends(clerk_guard)):
     
     client = OpenAI()
     prompt = [{"role": "user", "content": "Reply with a new business idea for AI Agents, formatted with headings, sub-headings and bullet points"}]
-    stream = client.chat.completions.create(model="gpt-5-nano", messages=prompt, stream=True)
+    stream = client.chat.completions.create(model="gpt-6-luna", messages=prompt, stream=True, reasoning_effort="none")
 
     def event_stream():
         for chunk in stream:

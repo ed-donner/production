@@ -165,6 +165,8 @@ Customize this to represent yourself or any persona you want your twin to embody
 
 ### Step 4: Create the FastAPI Server (Without Memory)
 
+**This section is changed due to a model update (December 2026).** The video uses gpt-4o-mini. OpenAI shuts that model down on January 14, 2027. The code in today's and tomorrow's instructions uses a current model with `reasoning_effort="none"`.
+
 Create `backend/server.py`:
 
 ```python
@@ -241,8 +243,9 @@ async def chat(request: ChatRequest):
 
         # Call OpenAI API
         response = client.chat.completions.create(
-            model="gpt-4o-mini", 
-            messages=messages
+            model="gpt-6-luna",
+            messages=messages,
+            reasoning_effort="none"
         )
 
         return ChatResponse(
@@ -718,8 +721,9 @@ async def chat(request: ChatRequest):
         
         # Call OpenAI API
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=messages
+            model="gpt-6-luna",
+            messages=messages,
+            reasoning_effort="none"
         )
         
         assistant_response = response.choices[0].message.content

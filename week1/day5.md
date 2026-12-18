@@ -351,9 +351,10 @@ def consultation_summary(
     ]
 
     stream = client.chat.completions.create(
-        model="gpt-5-nano",
+        model="gpt-6-luna",
         messages=prompt,
         stream=True,
+        reasoning_effort="none",
     )
 
     def event_stream():
