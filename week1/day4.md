@@ -191,34 +191,34 @@ function ConsultationForm() {
             return;
         }
 
-        const controller = new AbortController();
         let buffer = '';
 
-        await fetchEventSource('/api', {
-            signal: controller.signal,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${jwt}`,
-            },
-            body: JSON.stringify({
-                patient_name: patientName,
-                date_of_visit: visitDate?.toISOString().slice(0, 10),
-                notes,
-            }),
-            onmessage(ev) {
-                buffer += ev.data;
-                setOutput(buffer);
-            },
-            onclose() { 
-                setLoading(false); 
-            },
-            onerror(err) {
-                console.error('SSE error:', err);
-                controller.abort();
-                setLoading(false);
-            },
-        });
+        try {
+            await fetchEventSource('/api', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${jwt}`,
+                },
+                body: JSON.stringify({
+                    patient_name: patientName,
+                    date_of_visit: visitDate?.toISOString().slice(0, 10),
+                    notes,
+                }),
+                onmessage(ev) {
+                    buffer += ev.data;
+                    setOutput(buffer);
+                },
+                onerror(err) {
+                    // Throwing stops fetchEventSource from retrying
+                    throw err;
+                },
+            });
+        } catch (err) {
+            console.error('SSE error:', err);
+        } finally {
+            setLoading(false);
+        }
     }
 
     return (

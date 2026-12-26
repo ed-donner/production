@@ -837,6 +837,7 @@ This is identical to Part 6 Step 3.
 # 1. Rebuild with platform flag
 docker build \
   --platform linux/amd64 \
+  --provenance=false \
   --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" \
   -t consultation-app .
 
@@ -851,6 +852,7 @@ docker push $AWS_ACCOUNT_ID.dkr.ecr.$DEFAULT_AWS_REGION.amazonaws.com/consultati
 ```powershell
 docker build `
   --platform linux/amd64 `
+  --provenance=false `
   --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY="$env:NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY" `
   -t consultation-app .
 
