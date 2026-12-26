@@ -292,7 +292,7 @@ Create a new file `api/server.py` (the same FastAPI server that worked for App R
 ```python
 import os
 from pathlib import Path
-from fastapi import FastAPI, Depends
+from fastapi import FastAPI, Depends, HTTPException
 from fastapi.responses import StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
@@ -341,6 +341,11 @@ def consultation_summary(
     visit: Visit,
     creds: HTTPAuthorizationCredentials = Depends(clerk_guard),
 ):
+    # The plans are in the "pla" claim of the Clerk token
+    plans = creds.decoded.get("pla", "").split(",")
+    if "u:premium_subscription" not in plans:
+        raise HTTPException(status_code=403, detail="Premium subscription required")
+
     user_id = creds.decoded["sub"]
     client = OpenAI()
 
@@ -728,6 +733,8 @@ By default, Lambda will scale your function out to many concurrent containers un
 8. Enter `4` for **Reserved concurrency**
 9. Click **Save**
 
+**If AWS refuses this:** choose **Use unreserved account concurrency** and carry on with the environment variables. AWS always keeps 100 of your account's concurrency unreserved, and a new account can have a total quota as low as 10. That small quota also limits how many containers can run at once.
+
 > **Important — do NOT touch Provisioned concurrency.** That's a separate, paid feature on a different card on the same page that pre-warms containers and **costs money even when idle**. We only want **Reserved** concurrency, which is free and just acts as a ceiling. Leave Provisioned concurrency alone.
 
 #### Environment Variables
@@ -815,6 +822,7 @@ The **Monitor** tab also shows charts for:
 **"Authentication failed" / "Unauthorized"**:
 - Double-check the three environment variables (`CLERK_SECRET_KEY`, `CLERK_JWKS_URL`, `OPENAI_API_KEY`) on the function's Configuration tab.
 - Verify the JWKS URL exactly matches your Clerk application.
+- If the response says "Premium subscription required", the token is valid but this user isn't on the `premium_subscription` plan. Subscribe in the app, or sign out and back in if you already have.
 
 **Function URL returns 502/503**:
 - Open CloudWatch Logs and look for a Python traceback. The most common cause is a missing/incorrect environment variable.

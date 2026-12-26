@@ -169,6 +169,25 @@ export default function Product() {
 }
 ```
 
+### Check the Plan in the API
+
+This check has been added since the videos. `<Show>` only hides the page in the browser. Without a check on the server, a signed-in user on the free plan could still call `/api` directly.
+
+In `api/index.py`, add `HTTPException` to the first FastAPI import:
+
+```python
+from fastapi import FastAPI, Depends, HTTPException  # type: ignore
+```
+
+Then add the check to `idea`, just below the comments about `user_id`:
+
+```python
+    # The plans are in the "pla" claim of the Clerk token
+    plans = creds.decoded.get("pla", "").split(",")
+    if "u:premium_subscription" not in plans:
+        raise HTTPException(status_code=403, detail="Premium subscription required")
+```
+
 ## Step 4: Update Your Landing Page
 
 Let's update the landing page to better reflect the subscription model.
@@ -307,7 +326,7 @@ Your app now has:
 ## Architecture Overview
 
 1. **User visits `/product`** → Clerk checks subscription status
-2. **No subscription** → Shows PricingTable component
+2. **No subscription** → Shows PricingTable component, and the API returns a 403
 3. **Has subscription** → Shows IdeaGenerator component
 4. **Payment** → Handled by Clerk Billing (optionally with Stripe)
 5. **Management** → Users manage subscriptions through Clerk's UI
@@ -328,6 +347,10 @@ Your app now has:
 - Check the user's subscription status in Clerk Dashboard
 - Verify the plan key matches exactly
 - Try signing out and back in
+
+### 403 from `/api` after subscribing
+- Check that the plan's key in the Clerk Dashboard is exactly `premium_subscription`
+- Try signing out and back in, which gives you a new token with your current plan
 
 ### Payment not working
 - This is normal if you haven't connected a payment provider
@@ -362,15 +385,16 @@ Instead of Clerk's default PricingTable, you can build your own:
 
 ### Usage Limits
 
-Track API usage per user in your backend:
+To give free users limited access, replace the plan check in `api/index.py` with different limits for each plan. You also need to remove `<Show>` from the page.
+
 ```python
 @app.get("/api")
 def idea(creds: HTTPAuthorizationCredentials = Depends(clerk_guard)):
     user_id = creds.decoded["sub"]
-    subscription_plan = creds.decoded.get("subscription", "free")
+    plans = creds.decoded.get("pla", "").split(",")
     
     # Apply different limits based on plan
-    if subscription_plan == "premium_subscription":
+    if "u:premium_subscription" in plans:
         # Unlimited or high limit
         pass
     else:

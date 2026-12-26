@@ -34,7 +34,7 @@ Replace `api/index.py` with a new endpoint that handles consultation data:
 
 ```python
 import os
-from fastapi import FastAPI, Depends  # type: ignore
+from fastapi import FastAPI, Depends, HTTPException  # type: ignore
 from fastapi.responses import StreamingResponse  # type: ignore
 from pydantic import BaseModel  # type: ignore
 from fastapi_clerk_auth import ClerkConfig, ClerkHTTPBearer, HTTPAuthorizationCredentials  # type: ignore
@@ -74,6 +74,11 @@ def consultation_summary(
     visit: Visit,
     creds: HTTPAuthorizationCredentials = Depends(clerk_guard),
 ):
+    # The plans are in the "pla" claim of the Clerk token
+    plans = creds.decoded.get("pla", "").split(",")
+    if "u:premium_subscription" not in plans:
+        raise HTTPException(status_code=403, detail="Premium subscription required")
+
     user_id = creds.decoded["sub"]  # Available for tracking/auditing
     client = OpenAI()
 
