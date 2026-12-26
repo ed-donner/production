@@ -16,7 +16,7 @@ You're all pros now, so you get pro-level instructions!
 4. Add it to user aiengineer
 5. Attach policies: `AmazonBedrockFullAccess`, `AWSCodeBuildAdminAccess`, `BedrockAgentCoreFullAccess`
 
-Also as of today: you'd need to have access to Claude Sonnet 4 model in us-west-2.
+**This section is changed due to AWS shutting down Claude Sonnet 4, the model in the video.** The agents now use a current model in us-west-2, the same one as Alex. You don't need to request access to it. If you see an error about quotas or throttling, see Q42 of my [FAQ](https://edwarddonner.com/faq/).
 
 #### Now sign in as your IAM user.
 
@@ -31,16 +31,21 @@ And save.
 The main Amazon Bedrock AgentCore landing page:  
 https://aws.amazon.com/bedrock/agentcore/
 
-The user guide, examples and reference:  
-https://aws.github.io/bedrock-agentcore-starter-toolkit/index.html
+The developer guide:  
+https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html
 
 And more links as FYI:
 
 The AgentCore Python SDK:  
 https://github.com/aws/bedrock-agentcore-sdk-python
 
-The AgentCore Starter Toolkit (CLI):  
+The AgentCore Starter Toolkit (the CLI in the video):  
 https://github.com/aws/bedrock-agentcore-starter-toolkit  
+
+The new AgentCore CLI:  
+https://github.com/aws/agentcore-cli  
+
+**A note on the two CLIs:** AWS replaced the Starter Toolkit with the new AgentCore CLI in December 2026, and plans to deprecate the toolkit in June 2027. This lab uses the toolkit's final version, which matches the video. It prints a DEPRECATED message each time you run it, and you can ignore that here. Use the new CLI for your own projects. Both have a command called `agentcore`, and `uv run agentcore` runs the one for this lab.
 
 ### Step 3 - introducing the uv project in this folder
 
@@ -61,10 +66,12 @@ Put in this code:
 ```python
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent, tool
+from strands.models import BedrockModel
 import math
 
 app = BedrockAgentCoreApp()
-agent = Agent()
+model = BedrockModel(model_id="us.amazon.nova-pro-v1:0", region_name="us-west-2")
+agent = Agent(model=model)
 
 @app.entrypoint
 def invoke(payload):
@@ -93,19 +100,14 @@ Invoke-RestMethod -Uri "http://localhost:8080/invocations" -Method Post -Headers
 
 ### Step 5 - deploy!
 
-Here is the big command - but also please see the super-valuable heads up from student Andy C. below.
+**This command is changed due to updates in the toolkit since the video.**
 
-`uv run agentcore configure -e first.py`  
+`uv run agentcore configure -e first.py --region us-west-2 --deployment-type container --disable-memory`  
 and pick all the defaults.
 
-NOTE FROM ANDY C.:
+Keep the region as us-west-2 even if you normally use a different one. The agent's permissions, model and Code Interpreter all need to be in the same region. Thank you to students Andy C. and prodm93 for working this out!
 
-> My default aws region is set for "us-east-2" but the Claude model we're using is only available in "us-west-2". This caused a number of different errors when trying to deploy the AgentCore suite. This can easily be corrected with a flag that points to the model's region:  
-> `uv run agentcore configure -e first.py --region us-west-2`  
-> Once I did that, everything in the AgentCore lesson went without a hitch. It was so fun and easy!
-
-
-After you run the command (my one, or use Andy's flag if your Bedrock is in a different region):  
+After you run the command:  
 
 `uv run agentcore launch`
 
@@ -133,7 +135,7 @@ def take_square_root(input_number: float):
     return str(math.sqrt(input_number))
 ```
 
-And change `agent = Agent()` to `agent = Agent(tools=[take_square_root])`
+And change `agent = Agent(model=model)` to `agent = Agent(model=model, tools=[take_square_root])`
 
 And then:
 
@@ -154,6 +156,7 @@ Create `looper.py` with this contents:
 ```python
 from bedrock_agentcore import BedrockAgentCoreApp
 from strands import Agent, tool
+from strands.models import BedrockModel
 from typing import List
 from pydantic import BaseModel, Field
 
@@ -171,6 +174,7 @@ todos = []
 system_prompt = """
 You are given a problem to solve, by using your todo tools to plan a list of steps, then carrying out each step in turn.
 Now use the todo list tools, create a plan, carry out the steps, and reply with the solution.
+Carry out the steps in order and don't skip any.
 """
 
 def get_todo_report() -> str:
@@ -209,7 +213,8 @@ def list_todos() -> str:
 
 
 tools = [create_todos, mark_complete, list_todos]
-agent = Agent(system_prompt=system_prompt, tools=tools)
+model = BedrockModel(model_id="us.amazon.nova-pro-v1:0", region_name="us-west-2")
+agent = Agent(model=model, system_prompt=system_prompt, tools=tools)
 
 
 @app.entrypoint
@@ -229,7 +234,7 @@ if __name__ == "__main__":
 
 ```
 
-`uv run agentcore configure -e looper.py`
+`uv run agentcore configure -e looper.py --region us-west-2 --deployment-type container --disable-memory`
 
 Pick all the defaults. Then:
 
@@ -272,6 +277,7 @@ You also have access to an execute_python tool to run Python.
 Your plan should include solving the problem without Python, then writing and executing Python code to validate your solution.
 To use the execute_python tool to validate your solution, you must have a task on your todo list prefixed with "Write Python code to...".
 Now use the todo list tools, create a plan, carry out the steps, and reply with the solution.
+Carry out the steps in order and don't skip any.
 """
 ```
 
@@ -312,6 +318,16 @@ What fun!
 3. Select Observability on the left
 4. Examine your agents, sessions and traces
 5. I'm intrigued to see how it retried with throttling issues, explaining why it was so slow..
+
+### Step 10: Clean up
+
+When you've finished, remove both agents from AWS:
+
+`uv run agentcore destroy --agent looper --delete-ecr-repo`
+
+`uv run agentcore destroy --agent first --delete-ecr-repo`
+
+Each command lists what it will delete and asks you to confirm.
 
 ## AND THAT'S IT! Agent deployment in minutes.
 
