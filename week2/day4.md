@@ -147,7 +147,7 @@ sudo mv terraform /usr/local/bin/
 terraform --version
 ```
 
-You should see something like: `Terraform v1.10.0` (version may vary)
+You should see something like: `Terraform v1.17.3` (version may vary). Day 5 needs version 1.11 or later.
 
 ### Step 2: Update .gitignore
 
@@ -261,7 +261,7 @@ variable "environment" {
 variable "bedrock_model_id" {
   description = "Bedrock model ID"
   type        = string
-  default     = "amazon.nova-micro-v1:0"
+  default     = "global.amazon.nova-2-lite-v1:0"
 }
 
 variable "lambda_timeout" {
@@ -695,7 +695,7 @@ Create `terraform/terraform.tfvars`:
 ```hcl
 project_name             = "twin"
 environment              = "dev"
-bedrock_model_id         = "amazon.nova-micro-v1:0"
+bedrock_model_id         = "global.amazon.nova-2-lite-v1:0"
 lambda_timeout           = 60
 api_throttle_burst_limit = 10
 api_throttle_rate_limit  = 5
@@ -1200,7 +1200,7 @@ Create `terraform/prod.tfvars`:
 ```hcl
 project_name             = "twin"
 environment              = "prod"
-bedrock_model_id         = "amazon.nova-lite-v1:0"  # Use better model for production
+bedrock_model_id         = "global.amazon.nova-2-lite-v1:0"
 lambda_timeout           = 60
 api_throttle_burst_limit = 20
 api_throttle_rate_limit  = 10
@@ -1281,24 +1281,24 @@ Resources are named with environment prefix:
 Our configuration uses different settings per environment:
 
 **Development:**
-- Nova Micro model (cheapest)
+- Nova 2 Lite model
 - Lower API throttling
 - No custom domain
 
 **Test:**
-- Nova Micro model
+- Nova 2 Lite model
 - Standard throttling
 - No custom domain
 
 **Production:**
-- Nova Lite model (better quality)
+- Nova 2 Lite model
 - Higher throttling limits
 - Custom domain with SSL
 
 ### Cost-Saving Tips
 
 1. **Destroy unused environments** - Don't leave test running
-2. **Use appropriate models** - Nova Micro for dev/test
+2. **Use appropriate models** - Nova Micro (`us.amazon.nova-micro-v1:0`) costs less for dev/test
 3. **Set API throttling** - Prevent runaway costs
 4. **Monitor with tags** - All resources tagged with environment
 

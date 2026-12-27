@@ -386,6 +386,10 @@ if static_path.exists():
     async def serve_root():
         return FileResponse(static_path / "index.html")
 
+    @app.get("/product")
+    async def serve_product():
+        return FileResponse(static_path / "product.html")
+
     app.mount("/", StaticFiles(directory="static", html=True), name="static")
 ```
 

@@ -229,10 +229,12 @@ If prompted for authentication:
 
 ### Step 1: Create State Management Resources
 
+**This section is changed due to a change in Terraform (December 2026).** The video uses a DynamoDB table to stop two deployments changing the state at the same time. Terraform can now do this with a lock file in the S3 bucket, and the DynamoDB setting is deprecated. You need Terraform 1.11 or later, which you can check with `terraform --version`.
+
 Create `terraform/backend-setup.tf`:
 
 ```hcl
-# This file creates the S3 bucket and DynamoDB table for Terraform state
+# This file creates the S3 bucket for Terraform state
 # Run this once per AWS account, then remove the file
 
 resource "aws_s3_bucket" "terraform_state" {
@@ -272,31 +274,10 @@ resource "aws_s3_bucket_public_access_block" "terraform_state" {
   restrict_public_buckets = true
 }
 
-resource "aws_dynamodb_table" "terraform_locks" {
-  name         = "twin-terraform-locks"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "LockID"
-
-  attribute {
-    name = "LockID"
-    type = "S"
-  }
-
-  tags = {
-    Name        = "Terraform State Locks"
-    Environment = "global"
-    ManagedBy   = "terraform"
-  }
-}
-
 # Note: aws_caller_identity.current is already defined in main.tf
 
 output "state_bucket_name" {
   value = aws_s3_bucket.terraform_state.id
-}
-
-output "dynamodb_table_name" {
-  value = aws_dynamodb_table.terraform_locks.name
 }
 ```
 
@@ -314,15 +295,15 @@ terraform init
 # Apply just the backend resources (one line - copy and paste this entire command - different for Mac/Linux and PC)
 
 # Mac/Linux version:
-terraform apply -target=aws_s3_bucket.terraform_state -target=aws_s3_bucket_versioning.terraform_state -target=aws_s3_bucket_server_side_encryption_configuration.terraform_state -target=aws_s3_bucket_public_access_block.terraform_state -target=aws_dynamodb_table.terraform_locks
+terraform apply -target=aws_s3_bucket.terraform_state -target=aws_s3_bucket_versioning.terraform_state -target=aws_s3_bucket_server_side_encryption_configuration.terraform_state -target=aws_s3_bucket_public_access_block.terraform_state
 # PC version
-terraform apply --% -target="aws_s3_bucket.terraform_state" -target="aws_s3_bucket_versioning.terraform_state" -target="aws_s3_bucket_server_side_encryption_configuration.terraform_state" -target="aws_s3_bucket_public_access_block.terraform_state" -target="aws_dynamodb_table.terraform_locks"
+terraform apply --% -target="aws_s3_bucket.terraform_state" -target="aws_s3_bucket_versioning.terraform_state" -target="aws_s3_bucket_server_side_encryption_configuration.terraform_state" -target="aws_s3_bucket_public_access_block.terraform_state"
 
 # Verify the resources were created
 terraform output
 ```
 
-The bucket and DynamoDB table are now ready for storing Terraform state.
+The bucket is now ready for storing Terraform state.
 
 ### Step 3: Remove Setup File
 
@@ -351,7 +332,7 @@ terraform init -input=false \
   -backend-config="bucket=twin-terraform-state-${AWS_ACCOUNT_ID}" \
   -backend-config="key=${ENVIRONMENT}/terraform.tfstate" \
   -backend-config="region=${AWS_REGION}" \
-  -backend-config="dynamodb_table=twin-terraform-locks" \
+  -backend-config="use_lockfile=true" \
   -backend-config="encrypt=true"
 ```
 
@@ -368,7 +349,7 @@ terraform init -input=false `
   -backend-config="bucket=twin-terraform-state-$awsAccountId" `
   -backend-config="key=$Environment/terraform.tfstate" `
   -backend-config="region=$awsRegion" `
-  -backend-config="dynamodb_table=twin-terraform-locks" `
+  -backend-config="use_lockfile=true" `
   -backend-config="encrypt=true"
 ```
 
@@ -407,7 +388,7 @@ terraform init -input=false \
   -backend-config="bucket=twin-terraform-state-${AWS_ACCOUNT_ID}" \
   -backend-config="key=${ENVIRONMENT}/terraform.tfstate" \
   -backend-config="region=${AWS_REGION}" \
-  -backend-config="dynamodb_table=twin-terraform-locks" \
+  -backend-config="use_lockfile=true" \
   -backend-config="encrypt=true"
 
 # Check if workspace exists
@@ -496,7 +477,7 @@ terraform init -input=false `
   -backend-config="bucket=twin-terraform-state-$awsAccountId" `
   -backend-config="key=$Environment/terraform.tfstate" `
   -backend-config="region=$awsRegion" `
-  -backend-config="dynamodb_table=twin-terraform-locks" `
+  -backend-config="use_lockfile=true" `
   -backend-config="encrypt=true"
 
 # Check if workspace exists
@@ -667,11 +648,6 @@ resource "aws_iam_role_policy_attachment" "github_bedrock" {
   role       = aws_iam_role.github_actions.name
 }
 
-resource "aws_iam_role_policy_attachment" "github_dynamodb" {
-  policy_arn = "arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess"
-  role       = aws_iam_role.github_actions.name
-}
-
 resource "aws_iam_role_policy_attachment" "github_acm" {
   policy_arn = "arn:aws:iam::aws:policy/AWSCertificateManagerFullAccess"
   role       = aws_iam_role.github_actions.name
@@ -775,18 +751,19 @@ If the grep/Select-String command above found nothing, the OIDC provider doesn't
 
 **⚠️ IMPORTANT**: Replace `YOUR_GITHUB_USERNAME` with your actual GitHub username.
 For example: if your GitHub username is 'johndoe', use: `johndoe/digital-twin`  
-**NOTE** Do not put a URL here - it should just be the Github username, not with "https://github.com/" at the front, or you will get cryptic errors!
+**NOTE** Do not put a URL here - it should just be the Github username, not with "https://github.com/" at the front, or you will get cryptic errors!  
+**NOTE** Type the username and the repository name with the same capital letters as on GitHub. AWS treats `JohnDoe` and `johndoe` as different names.
 
 **Mac/Linux:**
 ```bash
 # Apply ALL resources including OIDC provider (this is one long command - copy and paste it all)
-terraform apply -target=aws_iam_openid_connect_provider.github -target=aws_iam_role.github_actions -target=aws_iam_role_policy_attachment.github_lambda -target=aws_iam_role_policy_attachment.github_s3 -target=aws_iam_role_policy_attachment.github_apigateway -target=aws_iam_role_policy_attachment.github_cloudfront -target=aws_iam_role_policy_attachment.github_iam_read -target=aws_iam_role_policy_attachment.github_bedrock -target=aws_iam_role_policy_attachment.github_dynamodb -target=aws_iam_role_policy_attachment.github_acm -target=aws_iam_role_policy_attachment.github_route53 -target=aws_iam_role_policy.github_additional -var="github_repository=YOUR_GITHUB_USERNAME/digital-twin"
+terraform apply -target=aws_iam_openid_connect_provider.github -target=aws_iam_role.github_actions -target=aws_iam_role_policy_attachment.github_lambda -target=aws_iam_role_policy_attachment.github_s3 -target=aws_iam_role_policy_attachment.github_apigateway -target=aws_iam_role_policy_attachment.github_cloudfront -target=aws_iam_role_policy_attachment.github_iam_read -target=aws_iam_role_policy_attachment.github_bedrock -target=aws_iam_role_policy_attachment.github_acm -target=aws_iam_role_policy_attachment.github_route53 -target=aws_iam_role_policy.github_additional -var="github_repository=YOUR_GITHUB_USERNAME/digital-twin"
 ```
 
 **Windows (PowerShell):**
 ```powershell
 # Apply ALL resources including OIDC provider (this is one long command - copy and paste it all)
-terraform apply -target="aws_iam_openid_connect_provider.github" -target="aws_iam_role.github_actions" -target="aws_iam_role_policy_attachment.github_lambda" -target="aws_iam_role_policy_attachment.github_s3" -target="aws_iam_role_policy_attachment.github_apigateway" -target="aws_iam_role_policy_attachment.github_cloudfront" -target="aws_iam_role_policy_attachment.github_iam_read" -target="aws_iam_role_policy_attachment.github_bedrock" -target="aws_iam_role_policy_attachment.github_dynamodb" -target="aws_iam_role_policy_attachment.github_acm" -target="aws_iam_role_policy_attachment.github_route53" -target="aws_iam_role_policy.github_additional" -var="github_repository=YOUR_GITHUB_USERNAME/digital-twin"
+terraform apply -target="aws_iam_openid_connect_provider.github" -target="aws_iam_role.github_actions" -target="aws_iam_role_policy_attachment.github_lambda" -target="aws_iam_role_policy_attachment.github_s3" -target="aws_iam_role_policy_attachment.github_apigateway" -target="aws_iam_role_policy_attachment.github_cloudfront" -target="aws_iam_role_policy_attachment.github_iam_read" -target="aws_iam_role_policy_attachment.github_bedrock" -target="aws_iam_role_policy_attachment.github_acm" -target="aws_iam_role_policy_attachment.github_route53" -target="aws_iam_role_policy.github_additional" -var="github_repository=YOUR_GITHUB_USERNAME/digital-twin"
 ```
 
 #### Scenario B: OIDC Provider Already Exists (You Imported It)
@@ -800,13 +777,13 @@ If you ran the import command above, you've already imported the OIDC provider. 
 **Mac/Linux:**
 ```bash
 # Apply ONLY the IAM role and policies (NOT the OIDC provider) - one long command
-terraform apply -target=aws_iam_role.github_actions -target=aws_iam_role_policy_attachment.github_lambda -target=aws_iam_role_policy_attachment.github_s3 -target=aws_iam_role_policy_attachment.github_apigateway -target=aws_iam_role_policy_attachment.github_cloudfront -target=aws_iam_role_policy_attachment.github_iam_read -target=aws_iam_role_policy_attachment.github_bedrock -target=aws_iam_role_policy_attachment.github_dynamodb -target=aws_iam_role_policy_attachment.github_acm -target=aws_iam_role_policy_attachment.github_route53 -target=aws_iam_role_policy.github_additional -var="github_repository=YOUR_GITHUB_USERNAME/your-repo-name"
+terraform apply -target=aws_iam_role.github_actions -target=aws_iam_role_policy_attachment.github_lambda -target=aws_iam_role_policy_attachment.github_s3 -target=aws_iam_role_policy_attachment.github_apigateway -target=aws_iam_role_policy_attachment.github_cloudfront -target=aws_iam_role_policy_attachment.github_iam_read -target=aws_iam_role_policy_attachment.github_bedrock -target=aws_iam_role_policy_attachment.github_acm -target=aws_iam_role_policy_attachment.github_route53 -target=aws_iam_role_policy.github_additional -var="github_repository=YOUR_GITHUB_USERNAME/your-repo-name"
 ```
 
 **Windows (PowerShell):**
 ```powershell
 # Apply ONLY the IAM role and policies (NOT the OIDC provider) - one long command
-terraform apply -target="aws_iam_role.github_actions" -target="aws_iam_role_policy_attachment.github_lambda" -target="aws_iam_role_policy_attachment.github_s3" -target="aws_iam_role_policy_attachment.github_apigateway" -target="aws_iam_role_policy_attachment.github_cloudfront" -target="aws_iam_role_policy_attachment.github_iam_read" -target="aws_iam_role_policy_attachment.github_bedrock" -target="aws_iam_role_policy_attachment.github_dynamodb" -target="aws_iam_role_policy_attachment.github_acm" -target="aws_iam_role_policy_attachment.github_route53" -target="aws_iam_role_policy.github_additional" -var="github_repository=myrepo/digital-twin"
+terraform apply -target="aws_iam_role.github_actions" -target="aws_iam_role_policy_attachment.github_lambda" -target="aws_iam_role_policy_attachment.github_s3" -target="aws_iam_role_policy_attachment.github_apigateway" -target="aws_iam_role_policy_attachment.github_cloudfront" -target="aws_iam_role_policy_attachment.github_iam_read" -target="aws_iam_role_policy_attachment.github_bedrock" -target="aws_iam_role_policy_attachment.github_acm" -target="aws_iam_role_policy_attachment.github_route53" -target="aws_iam_role_policy.github_additional" -var="github_repository=myrepo/digital-twin"
 ```
 
 ### Get the Role ARN and Clean Up
@@ -1569,8 +1546,7 @@ Check each service to ensure all project resources are removed:
 2. **S3**: Only the `twin-terraform-state-*` bucket should remain
 3. **API Gateway**: No `twin-` APIs
 4. **CloudFront**: No twin distributions
-5. **DynamoDB**: Only the `twin-terraform-locks` table should remain
-6. **IAM**: The `github-actions-twin-deploy` role should remain
+5. **IAM**: The `github-actions-twin-deploy` role should remain
 
 #### Option B: Use Resource Explorer (Recommended)
 
@@ -1624,14 +1600,12 @@ To see what's actually costing money:
    - S3: Minimal (cents)
    - CloudFront: Minimal (cents)
    - Bedrock: Depends on usage, typically under $5
-   - DynamoDB: Minimal (cents)
 
 ### Step 5: Optional - Clean Up GitHub Actions Resources
 
 The remaining resources have minimal ongoing costs:
 - **IAM Role** (`github-actions-twin-deploy`): FREE - No cost for IAM
 - **S3 State Bucket** (`twin-terraform-state-*`): ~$0.02/month for storing state files
-- **DynamoDB Table** (`twin-terraform-locks`): ~$0.00/month with PAY_PER_REQUEST (only charges when used)
 
 **Total monthly cost if left running: Less than $0.05**
 
@@ -1648,7 +1622,6 @@ aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn a
 aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/CloudFrontFullAccess
 aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/IAMReadOnlyAccess
 aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/AmazonBedrockFullAccess
-aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/AmazonDynamoDBFullAccess
 aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/AWSCertificateManagerFullAccess
 aws iam detach-role-policy --role-name github-actions-twin-deploy --policy-arn arn:aws:iam::aws:policy/AmazonRoute53FullAccess
 aws iam delete-role-policy --role-name github-actions-twin-deploy --policy-name github-actions-additional
@@ -1658,9 +1631,6 @@ aws iam delete-role --role-name github-actions-twin-deploy
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 aws s3 rm s3://twin-terraform-state-${AWS_ACCOUNT_ID} --recursive
 aws s3 rb s3://twin-terraform-state-${AWS_ACCOUNT_ID}
-
-# 3. Delete the DynamoDB table
-aws dynamodb delete-table --table-name twin-terraform-locks
 ```
 
 **Recommendation**: Leave these resources in place. They cost almost nothing and allow you to easily redeploy the project later if needed.
@@ -1698,7 +1668,7 @@ Each Environment:
 All Managed by:
     ├── Terraform (IaC)
     ├── GitHub Actions (CI/CD)
-    └── S3 + DynamoDB (State)
+    └── S3 (State)
 ```
 
 ### Key Skills You've Learned
@@ -1714,7 +1684,7 @@ All Managed by:
    - API management (API Gateway)
    - Static hosting (S3, CloudFront)
    - AI services (Bedrock)
-   - State management (DynamoDB)
+   - State management (S3)
 
 3. **Security Best Practices**
    - OIDC authentication
@@ -1774,6 +1744,7 @@ All Managed by:
 **"Could not assume role"** or **"Not authorized to perform sts:AssumeRoleWithWebIdentity"**
 - Check AWS_ROLE_ARN secret is correct
 - Verify GitHub repository name matches OIDC configuration
+- Check that your GitHub username and repository name have the same capital letters in the role's trust policy as on GitHub
 - Ensure role trust policy is correct
 - If your GitHub repository was created after 15 July 2026 and you created the IAM role with an older version of these instructions, the trust policy won't match GitHub's new `sub` format. Fix the existing role in the AWS Console:
   1. Go to **IAM** → **Roles** → `github-actions-twin-deploy` → **Trust relationships** → **Edit trust policy**
@@ -1788,7 +1759,7 @@ All Managed by:
 
 **"Terraform state lock"**
 - Someone else might be deploying
-- Check DynamoDB table for locks
+- Look for a file ending in `.tflock` in the `twin-terraform-state-*` bucket
 - Force unlock if needed: `terraform force-unlock LOCK_ID`
 
 **"S3 bucket already exists"**
@@ -1808,7 +1779,7 @@ All Managed by:
 - Check Lambda permissions
 
 **Bedrock not responding**
-- Verify model access is granted
+- Check your Bedrock quota for the model, as described in Part 2 of Day 3
 - Check IAM role has Bedrock permissions
 - Review CloudWatch logs
 
@@ -1850,7 +1821,7 @@ All Managed by:
 
 To minimize ongoing costs:
 1. Destroy environments when not in use
-2. Use Nova Micro for development
+2. Use Nova Micro (`us.amazon.nova-micro-v1:0`) for development
 3. Set API rate limiting
 4. Monitor usage regularly
 5. Use the AWS Free Tier effectively

@@ -63,9 +63,6 @@ Your TwinAccess group now has these policies:
 - IAMReadOnlyAccess
 - **AmazonBedrockFullAccess** (new!)
 - **CloudWatchFullAccess** (new!)
-- **AmazonDynamoDBFullAccess** (VERY new!)
-
-That last entry was a catch by student Andy C (thanks once again Andy) - without this, you may get a permissions error in Day 5.
 
 ### Step 3: Sign Back In as IAM User
 
@@ -95,7 +92,9 @@ You should start with the global one: `global.amazon.nova-2-lite-v1:0`
 And if that has quotas, you should try a geography specific one:  
 `us.amazon.nova-lite-v1:0`  
 `eu.amazon.nova-lite-v1:0`  
-`ap.amazon.nova-lite-v1:0`
+`apac.amazon.nova-lite-v1:0`
+
+The prefix has to match your Bedrock region. For example, `us.` works with `us-east-1`.
 
 You may also need to change your Bedrock Region if you get issues. A safe choice is `us-east-1`. It doesn't need to match the region of your other services like lambda.
 
@@ -394,17 +393,17 @@ if __name__ == "__main__":
 3. Go to **Configuration** → **Environment variables**
 4. Click **Edit**
 5. Add these new variables:
-   - Key: `DEFAULT_AWS_REGION` | Value: `us-east-1` (or your region)
-   - Key: `BEDROCK_MODEL_ID` | Value: `amazon.nova-lite-v1:0` and remember that this might need a "us." or "eu." prefix if you get a Bedrock error  
+   - Key: `DEFAULT_AWS_REGION` | Value: `us-east-1`. This is the region for Bedrock, and it can be different from your Lambda function's region
+   - Key: `BEDROCK_MODEL_ID` | Value: `global.amazon.nova-2-lite-v1:0`
 6. You can now remove `OPENAI_API_KEY` since we're not using it
 7. Click **Save**
 
 ### Model ID Options
 
-You can change `BEDROCK_MODEL_ID` to any of these, and you might need to add the "us." or "eu." prefix, as described in the Heads Up at the top:  
-- `amazon.nova-micro-v1:0` - Fastest and cheapest
-- `amazon.nova-lite-v1:0` - Balanced (recommended)
-- `amazon.nova-pro-v1:0` - Most capable but more expensive
+With `DEFAULT_AWS_REGION` set to `us-east-1`, you can change `BEDROCK_MODEL_ID` to any of these:
+- `us.amazon.nova-micro-v1:0` - Fastest and cheapest
+- `global.amazon.nova-2-lite-v1:0` - Balanced (recommended)
+- `us.amazon.nova-pro-v1:0` - Most capable but more expensive
 
 ### Step 2: Add Bedrock Permissions to Lambda
 
@@ -526,7 +525,7 @@ Wait for the update to complete. You should see output with `"LastUpdateStatus":
 ```json
 {
   "statusCode": 200,
-  "body": "{\"status\":\"healthy\",\"use_s3\":true,\"bedrock_model\":\"amazon.nova-lite-v1:0\"}"
+  "body": "{\"status\":\"healthy\",\"use_s3\":true,\"bedrock_model\":\"global.amazon.nova-2-lite-v1:0\"}"
 }
 ```
 
@@ -545,7 +544,7 @@ You should see the Bedrock model in the response.
 3. Test that the chat is working properly - if you get a reply "Sorry, I encountered an error. Please try again" then see below.  
 4. Verify that responses are coming through successfully
 
-If your twin replies "Sorry, I encountered an error. Please try again" then you may be receiving an error from the server. See the Browser's Javascript Console and you'll probably see a 500 error from the server. If it's a Bedrock error, then try adding the "us." or "eu." prefix to the model name, like us.amazon.nova-lite-v1:0  or eu.amazon.nova-lite-v1:0.
+If your twin replies "Sorry, I encountered an error. Please try again" then you may be receiving an error from the server. See the Browser's Javascript Console and you'll probably see a 500 error from the server. If it's a Bedrock error, check that `BEDROCK_MODEL_ID` is `global.amazon.nova-2-lite-v1:0` and `DEFAULT_AWS_REGION` is `us-east-1`, then see the notes on quotas in Part 2.
 
 ## Part 7: CloudWatch Monitoring
 
@@ -646,17 +645,17 @@ Monitor your AWS costs:
 
 Let's compare the Nova models. Update your Lambda environment variable `BEDROCK_MODEL_ID` to test each:
 
-1. **Nova Micro** (`amazon.nova-micro-v1:0`)
+1. **Nova Micro** (`us.amazon.nova-micro-v1:0`)
    - Fastest response (typically <1 second)
    - Good for simple Q&A
    - Lowest cost
 
-2. **Nova Lite** (`amazon.nova-lite-v1:0`)
+2. **Nova 2 Lite** (`global.amazon.nova-2-lite-v1:0`)
    - Balanced performance (1-2 seconds)
    - Good for most conversations
    - Recommended for production
 
-3. **Nova Pro** (`amazon.nova-pro-v1:0`)
+3. **Nova Pro** (`us.amazon.nova-pro-v1:0`)
    - Most sophisticated responses (2-4 seconds)
    - Best for complex reasoning
    - Higher cost
@@ -688,19 +687,15 @@ If you see access denied errors:
 1. Verify IAM permissions:
    - Lambda execution role has `AmazonBedrockFullAccess`
    - Your IAM user has Bedrock permissions
-2. Check model access:
-   - Go to Bedrock → Model access
-   - Ensure Nova models show "Access granted"
-3. Verify region:
-   - Bedrock must be in the same region as Lambda
+2. Check your Bedrock quota for the model, as described in Part 2
 
 ### "Model Not Found" Errors
 
 1. Check the model ID is correct:
-   - `amazon.nova-micro-v1:0` (not v1.0 or v1)
+   - `global.amazon.nova-2-lite-v1:0` (not v1.0 or v1)
    - Case sensitive
-2. Verify model is available in your region
-3. Ensure model access is granted
+2. If the error says that on-demand throughput isn't supported, the model ID needs a prefix such as `global.` or `us.`
+3. Check that `DEFAULT_AWS_REGION` is `us-east-1`. A `us.` model ID only works from a US region
 
 ### High Latency Issues
 
